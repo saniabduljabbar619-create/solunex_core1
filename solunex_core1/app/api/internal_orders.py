@@ -5,7 +5,7 @@ Internal Orders → License Issuance (Idempotent + Email)
 Mounted under /api/internal/orders (POST)
 """
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request, Header, status
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 from datetime import datetime, timedelta
@@ -17,8 +17,19 @@ from config import SessionLocal, LICENSE_API_KEY
 from app.models.license_model import License, LicenseStatus
 from app.models.logs_model import APILog
 from app.utils.mailer import send_email   # ✔ use your working mailer
+from app.utils.signer import require_hmac
 
 router = APIRouter(prefix="/api/internal", tags=["internal/orders"])
+
+
+def verify_internal_api_key(x_solunex_key: str = Header(None)):
+    """Protect internal order issuance endpoint."""
+    if LICENSE_API_KEY and x_solunex_key != LICENSE_API_KEY:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or missing Solunex API Key."
+        )
+    return True
 
 
 # -------------------------------------------------------
@@ -83,7 +94,13 @@ def log_action(db: Session, user: str, action: str, details: dict):
 #       2. Same email+product   → return existing license.
 # -------------------------------------------------------
 @router.post("/orders", response_model=dict)
-def create_order(order: OrderIn, request: Request, db: Session = Depends(get_db)):
+def create_order(
+    order: OrderIn,
+    request: Request,
+    _sig: bool = Depends(require_hmac),
+    _ok: bool = Depends(verify_internal_api_key),
+    db: Session = Depends(get_db)
+):
     """
     Idempotent license issuance endpoint.
     - Same `order_id` → return SAME license.
