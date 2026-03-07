@@ -3,18 +3,36 @@
 ## 🌍 BASE URL
 
 ```
-https://yourserver.com/api/license
+https://yourserver.com/api/v1/license
 ```
 
 Local development:
 ```
-http://127.0.0.1:8000/api/license
+http://127.0.0.1:8000/api/v1/license
 ```
 
 ---
 
+
+## 🔒 Authentication (Current Required Security)
+
+All public license endpoints require:
+
+- `X-API-KEY: <LICENSE_API_KEY>`
+- `X-Solunex-Signature: <hex_hmac>`
+- `X-Solunex-Timestamp: <unix_seconds>`
+- `X-Solunex-Nonce: <unique_nonce>`
+
+Signature input format used by server:
+
+`timestamp:nonce:METHOD:path:canonical_json_body`
+
+If these headers are missing/invalid, requests will fail with `401`.
+
+---
+
 # 1️⃣ CHECK / VALIDATE LICENSE  
-### **GET /api/license/check/{license_key}**
+### **GET /api/v1/license/check/{license_key}**
 
 Validate a license **without binding a device**.
 
@@ -25,7 +43,7 @@ Validate a license **without binding a device**.
 
 ### ▶ Request
 ```
-GET /api/license/check/SOL-XXXX-XXXX-XXXX-XXXX-XX
+GET /api/v1/license/check/SOL-XXXX-XXXX-XXXX-XXXX-XX
 ```
 
 ### ✔ Success (200)
@@ -59,13 +77,13 @@ GET /api/license/check/SOL-XXXX-XXXX-XXXX-XXXX-XX
 ---
 
 # 2️⃣ ACTIVATE / BIND DEVICE  
-### **POST /api/license/activate**
+### **POST /api/v1/license/activate**
 
 Bind a device to the license.
 
 ### ▶ Request
 ```
-POST /api/license/activate
+POST /api/v1/license/activate
 Content-Type: application/json
 ```
 
@@ -113,7 +131,7 @@ Content-Type: application/json
 ---
 
 # 3️⃣ VALIDATE (POST VERSION)  
-### **POST /api/license/validate**
+### **POST /api/v1/license/validate**
 
 Same as `/check`, but allows optional metadata.
 
@@ -134,13 +152,13 @@ Response is identical to `/check`.
 ---
 
 # 4️⃣ LICENSE INFORMATION  
-### **GET /api/license/info/{license_key}**
+### **GET /api/v1/license/info/{license_key}**
 
 Returns readable license details.
 
 ### ▶ Example
 ```
-GET /api/license/info/SOL-W56J-UPH1-N3YG-2B9R-EA
+GET /api/v1/license/info/SOL-W56J-UPH1-N3YG-2B9R-EA
 ```
 
 ### ✔ Response
@@ -226,7 +244,7 @@ Everything functions exactly as expected.
 ```python
 import requests, json
 
-BASE = "http://127.0.0.1:8000/api/license"
+BASE = "http://127.0.0.1:8000/api/v1/license"
 KEY = "SOL-W56J-UPH1-N3YG-2B9R-EA"
 
 print("1) Validate BEFORE activation")
