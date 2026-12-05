@@ -55,7 +55,9 @@ def test_full_solunex_core1_lifecycle():
         assert r.status_code == 200
         assert r.json()["status"] == "solunex_core1"
 
-        # 2. First-run admin bootstrap registration
+        # 2. First-run admin bootstrap registration (HTML page + POST)
+        reg_page = client.get("/admin/register")
+        assert reg_page.status_code == 200
         reg = client.post(
             "/admin/register",
             data={"username": "founder", "email": "founder@solunex.tech", "password": "StrongPassword123!"},
@@ -69,7 +71,8 @@ def test_full_solunex_core1_lifecycle():
         )
         assert reg2.status_code == 403
 
-        # 4. Admin login sets `sol_admin` cookie and unlocks admin routes
+        # 4. Admin login page + POST sets `sol_admin` cookie and unlocks admin HTML views
+        assert client.get("/admin/login").status_code == 200
         login = client.post(
             "/admin/login",
             data={"username": "founder", "password": "StrongPassword123!"},
@@ -77,6 +80,8 @@ def test_full_solunex_core1_lifecycle():
         assert login.status_code == 303
         assert "sol_admin" in login.cookies
         client.cookies.set("sol_admin", login.cookies["sol_admin"])
+        assert client.get("/admin/dashboard/view").status_code == 200
+        assert client.get("/admin/license_bank").status_code == 200
 
         # 5. Unauthenticated /api/internal/orders must be rejected (401)
         order_payload = {

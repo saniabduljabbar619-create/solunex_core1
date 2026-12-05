@@ -107,22 +107,22 @@ def root_redirect(request: Request):
 
 @app.get("/admin/dashboard/view", response_class=HTMLResponse)
 def dashboard_page(request: Request, _admin: str = Depends(get_current_admin)):
-    return templates.TemplateResponse("dashboard.html", {"request": request})
+    return templates.TemplateResponse(request=request, name="dashboard.html", context={})
 
 
 @app.get("/admin/posting", include_in_schema=False)
 def posting_page(request: Request, _admin: str = Depends(get_current_admin)):
-    return templates.TemplateResponse("posting.html", {"request": request})
+    return templates.TemplateResponse(request=request, name="posting.html", context={})
 
 
 @app.get("/admin/license_bank", response_class=HTMLResponse)
 def license_bank_page(request: Request, _admin: str = Depends(get_current_admin)):
-    return templates.TemplateResponse("license_bank.html", {"request": request})
+    return templates.TemplateResponse(request=request, name="license_bank.html", context={})
 
 
 @app.get("/admin/services/view", response_class=HTMLResponse)
 def services_page(request: Request, _admin: str = Depends(get_current_admin)):
-    return templates.TemplateResponse("services.html", {"request": request})
+    return templates.TemplateResponse(request=request, name="services.html", context={})
 
 
 @app.get("/api/status", tags=["system"])

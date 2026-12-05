@@ -34,7 +34,7 @@ def get_db():
 def register_page(request: Request, db: Session = Depends(get_db)):
     if db.query(User).first():
         return RedirectResponse(url="/admin/login", status_code=303)
-    return templates.TemplateResponse("register.html", {"request": request, "error": None})
+    return templates.TemplateResponse(request=request, name="register.html", context={"error": None})
 
 
 @router.post("/register", response_class=HTMLResponse)
@@ -56,8 +56,9 @@ def register_admin(
     email_clean = email.strip().lower()
     if len(password) < 8:
         return templates.TemplateResponse(
-            "register.html",
-            {"request": request, "error": "Password must be at least 8 characters."},
+            request=request,
+            name="register.html",
+            context={"error": "Password must be at least 8 characters."},
             status_code=400,
         )
 
@@ -75,7 +76,7 @@ def register_admin(
 
 @router.get("/login", response_class=HTMLResponse)
 def login_page(request: Request):
-    return templates.TemplateResponse("login.html", {"request": request, "error": None})
+    return templates.TemplateResponse(request=request, name="login.html", context={"error": None})
 
 
 @router.post("/login")

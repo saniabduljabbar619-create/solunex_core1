@@ -258,7 +258,7 @@ def get_top_endpoints(db: Session = Depends(get_db), limit: int = 20):
 @router.get("/endpoint-breakdown")
 def endpoint_breakdown(
     endpoint: str,
-    period: str = Query("24h", regex="^[0-9]+[hd]$"),  # e.g. 1h, 24h, 7d
+    period: str = Query("24h", pattern="^[0-9]+[hd]$"),  # e.g. 1h, 24h, 7d
     db: Session = Depends(get_db)
 ):
     """
@@ -421,7 +421,7 @@ def top_ips(limit: int = 25, days: int = 30, db: Session = Depends(get_db)):
 # Error timeline (hourly or daily)
 # -------------------------
 @router.get("/error-timeline")
-def error_timeline(period: str = Query("7d", regex="^[0-9]+[hd]$"), db: Session = Depends(get_db)):
+def error_timeline(period: str = Query("7d", pattern="^[0-9]+[hd]$"), db: Session = Depends(get_db)):
     """
     Returns a time series of error counts.
     period: e.g. 24h, 7d, 30d
