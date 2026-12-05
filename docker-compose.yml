@@ -1,0 +1,17 @@
+services:
+  solunex-core1:
+    build: .
+    container_name: solunex-core1
+    restart: unless-stopped
+    env_file:
+      - .env
+    ports:
+      - "8000:8000"
+    volumes:
+      - core1_data:/app/data
+    environment:
+      - DATABASE_URL=${DATABASE_URL:-sqlite:////app/data/solunex_core1.db}
+      - ED25519_KEY_FILE=/app/data/ed25519.key
+
+volumes:
+  core1_data:
