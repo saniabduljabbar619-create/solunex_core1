@@ -105,6 +105,11 @@ def root_redirect(request: Request):
     return RedirectResponse(url="/admin/login", status_code=303)
 
 
+@app.get("/admin/dashboard", include_in_schema=False)
+def dashboard_redirect():
+    return RedirectResponse(url="/admin/dashboard/view", status_code=303)
+
+
 @app.get("/admin/dashboard/view", response_class=HTMLResponse)
 def dashboard_page(request: Request, _admin: str = Depends(get_current_admin)):
     return templates.TemplateResponse(request=request, name="dashboard.html", context={})
