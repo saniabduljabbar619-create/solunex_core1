@@ -30,6 +30,8 @@
             <button class="action-btn" id="searchBtn">Search</button>
 
             <a id="exportBtn" class="action-btn" href="#" download>Export CSV</a>
+
+            <button type="button" class="action-btn" id="openIssueBtn" onclick="openIssueModal()">+ Issue License</button>
         </div>
     </section>
 
@@ -96,6 +98,7 @@
 
             <div class="modal-actions">
                 <button type="button" class="action-btn" onclick="saveChanges()">Save</button>
+                <button type="button" class="action-btn" id="modalDownloadSollicBtn" onclick="downloadSollic(currentLicenseId)">Download .sollic</button>
                 <button type="button" class="action-btn" onclick="renewPrompt()">Renew</button>
                 <button type="button" class="danger-btn" onclick="revokePrompt()">Revoke</button>
                 <button type="button" class="danger-btn" onclick="deletePrompt()">Delete</button>
@@ -106,6 +109,52 @@
         </form>
 
         <div id="modalResp" class="response-box" style="display:none;margin-top:12px;"></div>
+    </div>
+</div>
+
+<!-- Modal: Issue New License -->
+<div id="issueModal" class="modal hidden">
+    <div class="modal-overlay" onclick="closeIssueModal()"></div>
+    <div class="modal-content glass card">
+        <button class="modal-close" onclick="closeIssueModal()">✕</button>
+        <h3>Issue New License</h3>
+
+        <form id="issueForm" class="modal-form" onsubmit="event.preventDefault(); submitIssueLicense();">
+            <label>Customer Email</label>
+            <input id="issue_email" type="email" class="input" placeholder="client@company.com" required>
+
+            <label>App / Product ID</label>
+            <input id="issue_app" type="text" class="input" list="solunexAppsList" placeholder="e.g. alg-erp, solunex-ssdo" required>
+            <datalist id="solunexAppsList">
+                <option value="alg-erp">
+                <option value="solunex-ssdo">
+                <option value="solunex-pos">
+            </datalist>
+
+            <label>Customer Name (optional)</label>
+            <input id="issue_name" type="text" class="input" placeholder="e.g. A.L.G Investment Ltd">
+
+            <div style="display:flex;gap:12px;flex-wrap:wrap;">
+                <div style="flex:1;min-width:120px;">
+                    <label>Validity (Days)</label>
+                    <input id="issue_days" type="number" class="input" value="365" min="1" max="36500" required>
+                </div>
+                <div style="flex:1;min-width:120px;">
+                    <label>Max Devices</label>
+                    <input id="issue_max_devices" type="number" class="input" value="1" min="1" max="1000" required>
+                </div>
+            </div>
+
+            <label>Notes (optional)</label>
+            <input id="issue_notes" type="text" class="input" placeholder="Invoice / branch / deployment note">
+
+            <div class="modal-actions">
+                <button type="submit" class="action-btn" id="issueSubmitBtn">Issue License</button>
+                <button type="button" class="close-btn" onclick="closeIssueModal()">Close</button>
+            </div>
+        </form>
+
+        <div id="issueResp" class="response-box" style="display:none;margin-top:12px;"></div>
     </div>
 </div>
 {% endblock %}
@@ -226,6 +275,7 @@ document.addEventListener("DOMContentLoaded", () => {
                       <td>${expires}</td>
                       <td>
                           <button class="view-btn" onclick="openModal(${row.id})">View</button>
+                          ${statusClass !== 'revoked' ? `<button class="action-btn" onclick="downloadSollic(${row.id})">.sollic</button>` : ''}
                           <button class="action-btn" onclick="quickRevoke('${row.license_key}')">Revoke</button>
                       </td>
                   </tr>
@@ -445,6 +495,97 @@ document.addEventListener("DOMContentLoaded", () => {
       } catch (err) {
           console.error("deleteLicense:", err);
           alert("Network error.");
+      }
+  };
+
+  // Download Ed25519-signed offline .sollic file
+  window.downloadSollic = async function downloadSollic(id) {
+      if (!id) return;
+      try {
+          const res = await fetch(`/admin/licenses/${id}/offline-file`, {
+              method: "GET",
+              credentials: "include",
+              headers: { "Accept": "application/json" }
+          });
+          const data = await parseResponse(res);
+          if (!res.ok || !data || !data.token) {
+              alert("Failed to generate .sollic file: " + ((data && data.detail) || res.statusText));
+              return;
+          }
+          const blob = new Blob([data.token], { type: "text/plain;charset=utf-8" });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = data.filename || `license-${id}.sollic`;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+      } catch (err) {
+          console.error("downloadSollic:", err);
+          alert("Network error downloading .sollic file.");
+      }
+  };
+
+  // Issue License modal controls
+  window.openIssueModal = function openIssueModal() {
+      const modal = document.getElementById('issueModal');
+      const form = document.getElementById('issueForm');
+      const resp = document.getElementById('issueResp');
+      if (form) form.reset();
+      if (resp) { resp.style.display = 'none'; resp.className = 'response-box'; resp.innerHTML = ''; }
+      if (modal) modal.classList.remove('hidden');
+  };
+
+  window.closeIssueModal = function closeIssueModal() {
+      const modal = document.getElementById('issueModal');
+      if (modal) modal.classList.add('hidden');
+  };
+
+  window.submitIssueLicense = async function submitIssueLicense() {
+      const btn = document.getElementById('issueSubmitBtn');
+      const box = document.getElementById('issueResp');
+      const payload = {
+          user_email: (document.getElementById('issue_email').value || '').trim(),
+          app_name: (document.getElementById('issue_app').value || '').trim(),
+          customer_name: (document.getElementById('issue_name').value || '').trim() || null,
+          days: Number(document.getElementById('issue_days').value || 365),
+          max_devices: Number(document.getElementById('issue_max_devices').value || 1),
+          notes: (document.getElementById('issue_notes').value || '').trim() || null,
+      };
+      if (btn) btn.disabled = true;
+      try {
+          const res = await fetch('/admin/licenses/issue', {
+              method: 'POST',
+              credentials: 'include',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(payload)
+          });
+          const data = await parseResponse(res);
+          if (box) box.style.display = 'block';
+          if (!res.ok) {
+              if (box) {
+                  box.className = 'response-box error';
+                  box.innerText = `Error: ${(data && data.detail) || res.statusText}`;
+              }
+              return;
+          }
+          if (box) {
+              box.className = 'response-box success';
+              box.innerHTML = `Issued <strong class="mono">${data.license_key}</strong> (expires ${safeText(data.expires_at)}). `
+                  + `<button type="button" class="action-btn" style="margin-left:8px;" onclick="downloadSollic(${data.id})">Download .sollic</button>`;
+          }
+          currentPage = 1;
+          await loadLicenses();
+      } catch (err) {
+          console.error('submitIssueLicense:', err);
+          if (box) {
+              box.style.display = 'block';
+              box.className = 'response-box error';
+              box.innerText = 'Network error issuing license.';
+          }
+      } finally {
+          if (btn) btn.disabled = false;
       }
   };
 

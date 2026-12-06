@@ -52,6 +52,15 @@ class UpdateLicenseIn(BaseModel):
     expires_at: Optional[datetime] = None
 
 
+class IssueLicenseIn(BaseModel):
+    user_email: str
+    app_name: str
+    customer_name: Optional[str] = None
+    days: int = 365
+    max_devices: int = 1
+    notes: Optional[str] = None
+
+
 # ---- Utilities -----------------------------------------------------------
 def log_action(db: Session, user: Optional[str], action: str, details: dict):
     try:
@@ -70,6 +79,91 @@ def log_action(db: Session, user: Optional[str], action: str, details: dict):
 # --------------------------------------------------------------------------
 # SPECIAL ROUTES FIRST
 # --------------------------------------------------------------------------
+
+@router.post("/issue", response_model=dict)
+def issue_license_manual(
+    payload: IssueLicenseIn,
+    request: Request,
+    db: Session = Depends(get_db),
+    _admin: str = Depends(get_current_admin),
+):
+    """Manually issue a new license from the Admin License Bank UI."""
+    import secrets
+
+    email = (payload.user_email or "").strip().lower()
+    app_id = (payload.app_name or "").strip()
+    if not email or "@" not in email:
+        raise HTTPException(status_code=400, detail="Valid user_email is required.")
+    if not app_id:
+        raise HTTPException(status_code=400, detail="app_name is required.")
+
+    days = max(1, min(int(payload.days or 365), 36500))
+    max_devices = max(1, min(int(payload.max_devices or 1), 1000))
+
+    def _gen_key() -> str:
+        raw = secrets.token_hex(8).upper()
+        return f"SLX-{raw[0:4]}-{raw[4:8]}-{raw[8:12]}-{raw[12:16]}"
+
+    license_key = _gen_key()
+    for _ in range(10):
+        if not db.query(License).filter(License.license_key == license_key).first():
+            break
+        license_key = _gen_key()
+
+    now = datetime.utcnow()
+    expires_at = now + timedelta(days=days)
+    meta = {}
+    if payload.customer_name and payload.customer_name.strip():
+        meta["customer_name"] = payload.customer_name.strip()
+    if payload.notes and payload.notes.strip():
+        meta["notes"] = payload.notes.strip()
+    meta["issued_by"] = _admin
+
+    lic = License(
+        license_key=license_key,
+        user_email=email,
+        primary_app_id=app_id,
+        status=LicenseStatus.active,
+        generated_at=now,
+        expires_at=expires_at,
+        is_bound=True,
+        max_devices=max_devices,
+        bound_devices=[],
+        meta=meta,
+    )
+    db.add(lic)
+    try:
+        db.commit()
+        db.refresh(lic)
+    except Exception:
+        db.rollback()
+        raise HTTPException(status_code=500, detail="Failed to issue license.")
+
+    log_action(
+        db,
+        user=_admin,
+        action="license_issue_manual",
+        details={
+            "id": lic.id,
+            "license_key": lic.license_key,
+            "user_email": email,
+            "app_name": app_id,
+            "days": days,
+            "max_devices": max_devices,
+        },
+    )
+
+    return {
+        "status": "issued",
+        "id": lic.id,
+        "license_key": lic.license_key,
+        "user_email": lic.user_email,
+        "app_name": lic.primary_app_id,
+        "max_devices": lic.max_devices,
+        "generated_at": lic.generated_at.isoformat() if lic.generated_at else None,
+        "expires_at": lic.expires_at.isoformat() if lic.expires_at else None,
+    }
+
 
 @router.post("/by_key/revoke", response_model=dict)
 def revoke_by_key(

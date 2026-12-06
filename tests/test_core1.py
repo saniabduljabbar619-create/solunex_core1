@@ -213,3 +213,29 @@ def test_full_solunex_core1_lifecycle():
         )
         assert st_ok.status_code == 200
         assert st_ok.json()["status"] == "ok"
+
+        # 11. Manual Admin Issue License + .sollic export + License Bank UI polish
+        manual = client.post(
+            "/admin/licenses/issue",
+            json={
+                "user_email": "manual_client@example.com",
+                "app_name": "alg-erp",
+                "customer_name": "A.L.G Investment",
+                "days": 365,
+                "max_devices": 3,
+                "notes": "Issued from License Bank modal",
+            },
+        )
+        assert manual.status_code == 200
+        mdata = manual.json()
+        assert mdata["status"] == "issued"
+        assert mdata["license_key"].startswith("SLX-")
+        m_sollic = client.get(f"/admin/licenses/{mdata['id']}/offline-file")
+        assert m_sollic.status_code == 200
+        assert m_sollic.json()["filename"].endswith(".sollic")
+
+        lb_page = client.get("/admin/license_bank")
+        assert lb_page.status_code == 200
+        assert "openIssueModal()" in lb_page.text
+        assert "downloadSollic(" in lb_page.text
+        assert "2026 Solunex Technologies" in lb_page.text
